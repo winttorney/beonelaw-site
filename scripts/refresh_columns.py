@@ -14,6 +14,10 @@ import html
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_columns  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
@@ -34,11 +38,18 @@ def classify(p):
 for p in POSTS:
     p["areas"] = classify(p)
 
+# homepage copies of columns (site/column/<id>.html) are linked instead of Tistory
+LOCAL = set(build_columns.build())
+
+
+def link(p):
+    if p["id"] in LOCAL:
+        return f'<a href="column/{p["id"]}.html">{html.escape(p["title"])}</a>'
+    return f'<a href="{TISTORY}/{p["id"]}" target="_blank" rel="noopener">{html.escape(p["title"])}</a>'
+
 
 def plist(posts):
-    return '<ul class="posts">' + "".join(
-        f'<li><a href="{TISTORY}/{p["id"]}" target="_blank" rel="noopener">{html.escape(p["title"])}</a></li>'
-        for p in posts) + "</ul>"
+    return '<ul class="posts">' + "".join(f"<li>{link(p)}</li>" for p in posts) + "</ul>"
 
 
 def replace_block(text, name, new, path):
@@ -81,7 +92,7 @@ update("cases.html", "cases", tab_html + panels)
 # stylesheet version stamp, so browsers fetch a changed style.css right away
 import hashlib
 ver = hashlib.sha256(open(os.path.join(SITE, "style.css"), "rb").read()).hexdigest()[:8]
-for f in sorted(os.listdir(SITE)):
+for f in sorted(os.listdir(SITE)) + sorted("column/" + c for c in os.listdir(os.path.join(SITE, "column"))):
     if f.endswith(".html"):
         path = os.path.join(SITE, f)
         text = open(path, encoding="utf-8").read()
@@ -93,6 +104,7 @@ for f in sorted(os.listdir(SITE)):
 # sitemap
 pages = sorted(f for f in os.listdir(SITE) if f.endswith(".html"))
 urls = [BASE + "/"] + [f"{BASE}/{f[:-5]}" for f in pages if f != "index.html"]
+urls += [f"{BASE}/column/{i}" for i in sorted(LOCAL)]
 sm = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
 open(os.path.join(SITE, "sitemap.xml"), "w").write(sm)
