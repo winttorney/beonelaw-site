@@ -5,6 +5,7 @@ Tistory category and tags from the feed; the site generator classifies them
 into practice areas (see classify.py). Existing entries are never removed, so
 posts older than the feed window stay listed.
 """
+import html
 import json
 import re
 import urllib.request
@@ -20,6 +21,17 @@ def fetch_feed():
         return r.read()
 
 
+def clean_title(t):
+    # Tistory's RSS escapes titles twice ("&amp;quot;"), so the XML parser leaves
+    # "&quot;" behind. Unescape until nothing changes so titles are plain text.
+    t = (t or "").strip()
+    while True:
+        u = html.unescape(t)
+        if u == t:
+            return t
+        t = u
+
+
 def parse(xml_bytes):
     root = ET.fromstring(xml_bytes)
     out = []
@@ -32,7 +44,7 @@ def parse(xml_bytes):
         # Tistory puts the blog category first ("비원 법률사무소/형사 사건"), then tags.
         category = cats[0].split("/")[-1].strip() if cats else ""
         tags = [c.strip() for c in cats[1:] if c.strip()]
-        out.append({"id": int(m.group(1)), "title": (item.findtext("title") or "").strip(),
+        out.append({"id": int(m.group(1)), "title": clean_title(item.findtext("title")),
                     "category": category, "tags": tags})
     return out
 

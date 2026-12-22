@@ -28,6 +28,9 @@ AREAS = json.load(open(os.path.join(ROOT, "data", "areas.json"), encoding="utf-8
 POSTS = [p for p in json.load(open(os.path.join(ROOT, "data", "posts.json"), encoding="utf-8"))
          if "사이트 맵" not in p["title"] and "사이트맵" not in p["title"]]
 POSTS.sort(key=lambda p: -p["id"])
+for p in POSTS:  # titles are plain text; undo any HTML escaping left over from the feed
+    while html.unescape(p["title"]) != p["title"]:
+        p["title"] = html.unescape(p["title"])
 
 
 def classify(p):
